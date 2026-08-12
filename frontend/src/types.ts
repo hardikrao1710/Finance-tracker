@@ -49,15 +49,23 @@ export interface MonthData {
   transaction_count: number
 }
 
+export interface RecurringTxn {
+  date: string
+  description: string
+  amount: number
+  account: string
+}
+
 export interface RecurringPayment {
   description: string
-  normalized_key: string
   frequency: string
   avg_amount: number
-  annual_estimate: number
-  months: string[]
-  last_seen: string
+  annual_cost: number
   category: string
+  last_seen: string
+  months_seen: string[]
+  occurrences: number
+  txns: RecurringTxn[]
 }
 
 export interface AppData {

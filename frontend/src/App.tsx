@@ -1,5 +1,20 @@
-import { useState } from 'react'
+import { useState, Component, type ReactNode, type ErrorInfo } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { err: string | null }> {
+  state = { err: null }
+  static getDerivedStateFromError(e: Error) { return { err: e.message } }
+  componentDidCatch(e: Error, info: ErrorInfo) { console.error('Render error:', e, info) }
+  render() {
+    if (this.state.err) return (
+      <div className="p-6 text-red-600 bg-red-50 rounded-xl border border-red-200 text-sm font-mono">
+        <strong>Render error:</strong> {this.state.err}
+        <br /><button className="mt-2 underline" onClick={() => this.setState({ err: null })}>Reset</button>
+      </div>
+    )
+    return this.props.children
+  }
+}
 import { useAppData } from './api'
 import Layout from './components/Layout'
 import SummaryCards from './components/SummaryCards'
@@ -71,7 +86,9 @@ function Dashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <BigEvents events={monthData?.big_events ?? []} />
-          <RecurringPayments recurring={data.recurring} />
+          <ErrorBoundary>
+            <RecurringPayments recurring={data.recurring} allData={data.all_data} />
+          </ErrorBoundary>
         </div>
       </main>
 
