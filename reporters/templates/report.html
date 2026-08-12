@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finance Tracker</title>
+  <script>{{ chart_js }}</script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f0f2f5; --card: #ffffff; --header: #0f3460; --header2: #16213e;
+      --text: #1a1a2e; --muted: #6b7280; --border: #e5e7eb;
+      --green: #16a34a; --red: #dc2626; --blue: #3b82f6; --accent: #6366f1;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .topbar {
+      background: linear-gradient(135deg, var(--header) 0%, var(--header2) 100%);
+      color: #fff; padding: 1.5rem 2rem;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+    }
+    .topbar h1 { font-size: 1.6rem; font-weight: 700; }
+    .topbar p  { font-size: 0.85rem; opacity: 0.6; margin-top: 0.15rem; }
+    .month-selector { display: flex; align-items: center; gap: 0.75rem; }
+    .month-selector label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.6; }
+    .month-selector select {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      color: #fff; border-radius: 8px; padding: 0.5rem 2.25rem 0.5rem 1rem;
+      font-size: 0.92rem; font-weight: 600; cursor: pointer; outline: none;
+      appearance: none; -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 0.75rem center;
+    }
+    .month-selector select option { background: #1a1a2e; color: #fff; }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--header2); }
+    .kpi { padding: 1.1rem 2rem; border-right: 1px solid rgba(255,255,255,0.07); }
+    .kpi:last-child { border-right: none; }
+    .kpi-label { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.45); }
+    .kpi-value { font-size: 1.65rem; font-weight: 700; color: #fff; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
+    .kpi-value.positive { color: #4ade80; }
+    .kpi-value.negative { color: #f87171; }
+    .kpi-value.neutral  { color: #60a5fa; }
+
+    #surge-bar { background: #fef3c7; border-left: 4px solid #f59e0b; margin: 1.25rem 2rem 0; padding: 0.85rem 1.25rem; border-radius: 0 8px 8px 0; display: none; }
+    #surge-bar h3 { font-size: 0.82rem; font-weight: 600; color: #92400e; margin-bottom: 0.4rem; }
+    .surge-pill { display: inline-flex; align-items: center; gap: 0.3rem; background: #fde68a; border-radius: 20px; padding: 0.2rem 0.65rem; margin: 0.15rem; font-size: 0.76rem; color: #78350f; font-weight: 500; }
+    .surge-pill strong { color: #b45309; }
+
+    main { padding: 1.25rem 2rem 3rem; }
+    .section-title { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 600; margin: 1.75rem 0 0.9rem; }
+    .card { background: var(--card); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); padding: 1.4rem; }
+    .card h2 { font-size: 0.88rem; font-weight: 600; color: #374151; margin-bottom: 1.1rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+    .chart-wrap { position: relative; height: 280px; }
+    .trend-wrap { position: relative; height: 200px; }
+
+    .cat-list { display: flex; flex-direction: column; gap: 0.55rem; }
+    .cat-row { display: grid; grid-template-columns: 130px 1fr 75px; align-items: center; gap: 0.65rem; font-size: 0.8rem; }
+    .cat-name { color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cat-bar-wrap { background: #f3f4f6; border-radius: 4px; height: 7px; overflow: hidden; }
+    .cat-bar { background: linear-gradient(90deg, var(--blue), var(--accent)); border-radius: 4px; height: 100%; transition: width 0.35s ease; }
+    .cat-amount { text-align: right; font-weight: 600; color: #111827; }
+
+    .account-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+    .account-card { background: var(--card); border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); padding: 1.1rem; }
+    .account-card h3 { font-size: 0.83rem; font-weight: 600; color: #1f2937; margin-bottom: 0.65rem; }
+    .account-stat { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
+    .account-stat:last-child { border-bottom: none; }
+    .stat-label { color: var(--muted); }
+    .stat-val { font-weight: 600; }
+    .stat-val.in { color: var(--green); }
+    .stat-val.out { color: var(--red); }
+    .transfers-row { opacity: 0.62; font-style: italic; }
+    .stat-val.xfer { color: #6b7280; }
+
+    .txn-filter { display: flex; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .txn-filter input, .txn-filter select {
+      border: 1px solid var(--border); border-radius: 7px; padding: 0.45rem 0.85rem;
+      font-size: 0.82rem; color: var(--text); outline: none; background: #fff;
+    }
+    .txn-filter input { flex: 1; min-width: 180px; }
+    .txn-filter input:focus, .txn-filter select:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(59,130,246,0.12); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    thead th { text-align: left; font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.8px; color: #9ca3af; font-weight: 600; padding: 0.45rem 0.75rem; border-bottom: 2px solid #f3f4f6; white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid #f9fafb; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f9fafb; }
+    tbody td { padding: 0.6rem 0.75rem; color: #374151; }
+    .amount-cell { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .amount-cell.debit { color: var(--red); }
+    .amount-cell.credit { color: var(--green); }
+    .badge { display: inline-block; padding: 0.17rem 0.55rem; border-radius: 20px; font-size: 0.68rem; font-weight: 600; background: #eff6ff; color: #1d4ed8; }
+    .empty-state { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.84rem; }
+    footer { text-align: center; padding: 2rem; font-size: 0.72rem; color: #9ca3af; }
+    @media (max-width: 900px) { .kpi-strip { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } .topbar { flex-direction: column; align-items: flex-start; } }
+
+    .rec-tabs { display: flex; gap: .4rem; }
+    .rec-tab { border: 1px solid var(--border); border-radius: 6px; padding: .35rem .9rem; font-size: .78rem; font-weight: 600; cursor: pointer; background: #fff; color: var(--muted); transition: all .15s; }
+    .rec-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .rec-tab:hover:not(.active) { border-color: var(--blue); color: var(--blue); }
+    .rec-summary-item { display: flex; flex-direction: column; gap: .2rem; }
+    .rec-summary-label { font-size: .67rem; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); font-weight: 600; }
+    .rec-summary-value { font-size: 1.1rem; font-weight: 700; }
+    .rec-summary-sub { font-size: .75rem; color: var(--muted); }
+    .rec-divider { width: 1px; background: var(--border); align-self: stretch; margin: .15rem 0; }
+
+    /* Recurring drill-down modal */
+    .rec-modal-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .rec-modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.45); }
+    .rec-modal-box { position: relative; background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); width: min(560px, 92vw); max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; }
+    .rec-modal-head { padding: 1.1rem 1.4rem; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 1rem; }
+    .rec-modal-head h3 { flex: 1; font-size: .95rem; font-weight: 700; color: var(--text); word-break: break-word; }
+    .rec-modal-close { background: #f3f4f6; border: none; border-radius: 6px; width: 28px; height: 28px; font-size: 1.1rem; cursor: pointer; color: var(--muted); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .rec-modal-close:hover { background: #e5e7eb; color: var(--text); }
+    .rec-modal-body { overflow-y: auto; padding: .5rem 0 1rem; }
+    .rec-clickable { cursor: pointer; }
+    .rec-clickable:hover { color: var(--blue); text-decoration: underline; }
+    .seen-link { cursor: pointer; color: var(--blue); font-weight: 700; }
+    .seen-link:hover { text-decoration: underline; }
+
+    /* ── Chat widget ────────────────────────────────── */
+    #chatBtn {
+      position: fixed; bottom: 2rem; right: 2rem; z-index: 999;
+      width: 56px; height: 56px; border-radius: 50%; border: none;
+      background: var(--accent); color: #fff; font-size: 1.35rem;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(99,102,241,.45);
+      transition: transform .15s, box-shadow .15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #chatBtn:hover { transform: scale(1.08); box-shadow: 0 6px 22px rgba(99,102,241,.55); }
+    #chatPanel {
+      position: fixed; bottom: 5.5rem; right: 2rem; z-index: 998;
+      width: 360px; height: 520px; background: var(--card); border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.18); display: none; flex-direction: column;
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    #chatHeader {
+      background: linear-gradient(135deg, var(--header), var(--header2));
+      color: #fff; padding: .85rem 1.1rem;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: .88rem; font-weight: 600; flex-shrink: 0;
+    }
+    #chatHeader span { display: flex; align-items: center; gap: .45rem; }
+    #chatHeader button {
+      background: transparent; border: none; color: rgba(255,255,255,.65);
+      font-size: 1.05rem; cursor: pointer; padding: .2rem .45rem; border-radius: 4px;
+    }
+    #chatHeader button:hover { color: #fff; background: rgba(255,255,255,.15); }
+    #chatMessages {
+      flex: 1; overflow-y: auto; padding: .85rem 1rem;
+      display: flex; flex-direction: column; gap: .65rem;
+      scroll-behavior: smooth;
+    }
+    .msg {
+      max-width: 86%; padding: .6rem .85rem; border-radius: 12px;
+      font-size: .82rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    }
+    .msg.user {
+      background: var(--accent); color: #fff;
+      align-self: flex-end; border-bottom-right-radius: 3px;
+    }
+    .msg.bot {
+      background: #f3f4f6; color: var(--text);
+      align-self: flex-start; border-bottom-left-radius: 3px;
+    }
+    .msg.bot.thinking { color: var(--muted); font-style: italic; }
+    .msg-sql  { margin-top: .45rem; font-size: .72rem; }
+    .sql-toggle { color: var(--blue); cursor: pointer; user-select: none; }
+    .sql-toggle:hover { text-decoration: underline; }
+    .msg-sql pre {
+      background: #1e293b; color: #94a3b8; padding: .5rem .65rem;
+      border-radius: 6px; font-size: .69rem; overflow-x: auto; margin-top: .3rem;
+    }
+    #chatInputRow {
+      padding: .7rem; border-top: 1px solid var(--border);
+      display: flex; gap: .5rem; flex-shrink: 0;
+    }
+    #chatInput {
+      flex: 1; border: 1px solid var(--border); border-radius: 8px;
+      padding: .52rem .8rem; font-size: .82rem; outline: none; font-family: inherit;
+      background: var(--bg);
+    }
+    #chatInput:focus { border-color: var(--accent); background: #fff; }
+    #chatSend {
+      background: var(--accent); color: #fff; border: none; border-radius: 8px;
+      width: 36px; height: 36px; font-size: 1rem; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .12s;
+    }
+    #chatSend:disabled { opacity: .45; cursor: default; }
+    #chatSend:not(:disabled):hover { background: #4f46e5; }
+    .cat-edit { cursor: pointer; }
+    .cat-edit:hover { opacity: .75; outline: 1px dashed #6366f1; outline-offset: 1px; }
+    /* ── Transfer badge ── */
+    .xfer-btn { cursor:pointer; border:none; background:none; font-size:.85rem; padding:0 3px; color:#6b7280; vertical-align:middle; line-height:1; }
+    .xfer-btn:hover { color:#6366f1; }
+    .badge.linked { background:#e0e7ff; color:#4338ca; }
+    /* ── Generic modal overlay ── */
+    .ft-modal-wrap { display:none; position:fixed; inset:0; z-index:1100; align-items:center; justify-content:center; }
+    .ft-modal-wrap.open { display:flex; }
+    .ft-modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); }
+    .ft-modal-box { position:relative; z-index:1; background:#fff; border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.25); width:min(520px,95vw); max-height:90vh; display:flex; flex-direction:column; overflow:hidden; }
+    .ft-modal-head { padding:1.1rem 1.4rem .75rem; border-bottom:1px solid #e9ecef; display:flex; align-items:center; justify-content:space-between; }
+    .ft-modal-head h3 { margin:0; font-size:1rem; font-weight:600; }
+    .ft-modal-close { background:none; border:none; font-size:1.4rem; cursor:pointer; color:#6b7280; line-height:1; padding:0 4px; }
+    .ft-modal-body { padding:1.2rem 1.4rem; overflow-y:auto; flex:1; }
+    .ft-modal-foot { padding:.85rem 1.4rem; border-top:1px solid #e9ecef; display:flex; gap:.6rem; justify-content:flex-end; }
+    /* modal tabs */
+    .ft-tabs { display:flex; gap:.25rem; margin-bottom:1rem; border-bottom:1px solid #e9ecef; padding-bottom:.5rem; }
+    .ft-tab { background:none; border:none; padding:.35rem .85rem; border-radius:6px; font-size:.82rem; cursor:pointer; color:#6b7280; font-weight:500; }
+    .ft-tab.active { background:#ede9fe; color:#6366f1; }
+    /* form elements in modal */
+    .ft-field { margin-bottom:.9rem; }
+    .ft-field label { display:block; font-size:.78rem; font-weight:600; color:#374151; margin-bottom:.3rem; }
+    .ft-field select, .ft-field input[type=file] { width:100%; padding:.45rem .65rem; border:1px solid #d1d5db; border-radius:6px; font-size:.82rem; background:#fff; }
+    .ft-field select:focus { outline:none; border-color:#6366f1; }
+    /* screenshot preview table */
+    .ss-table { width:100%; font-size:.78rem; border-collapse:collapse; margin-top:.75rem; }
+    .ss-table th { background:#f8fafc; font-weight:600; padding:.35rem .5rem; text-align:left; border-bottom:2px solid #e9ecef; }
+    .ss-table td { padding:.3rem .5rem; border-bottom:1px solid #f1f5f9; }
+    .ss-table input { width:100%; border:none; background:transparent; font-size:.78rem; font-family:inherit; padding:1px 2px; }
+    .ss-table input:focus { background:#f5f3ff; outline:1px solid #6366f1; border-radius:3px; }
+    /* import button in topbar */
+    .import-btn { background:#6366f1; color:#fff; border:none; border-radius:8px; padding:.4rem .85rem; font-size:.82rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:.35rem; }
+    .import-btn:hover { background:#4f46e5; }
+    /* chart type selector */
+    .chart-type-sel { font-size:.78rem; padding:2px 8px; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; cursor:pointer; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>Finance Tracker</h1>
+    <p id="month-meta">Loading…</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+    <button class="import-btn" onclick="openImportModal()">&#8593; Import Statement</button>
+    <div class="month-selector">
+      <label for="monthSelect">Month</label>
+      <select id="monthSelect"></select>
+    </div>
+  </div>
+</div>
+
+<div class="kpi-strip">
+  <div class="kpi"><div class="kpi-label">Total Income</div><div class="kpi-value positive" id="kpi-income">—</div></div>
+  <div class="kpi"><div class="kpi-label">Total Expenditure</div><div class="kpi-value negative" id="kpi-expenditure">—</div></div>
+  <div class="kpi"><div class="kpi-label">Net (Saved)</div><div class="kpi-value" id="kpi-net">—</div></div>
+  <div class="kpi"><div class="kpi-label">Savings Rate</div><div class="kpi-value neutral" id="kpi-savings">—</div></div>
+</div>
+
+<div id="surge-bar"><h3>⚠ Spending surge detected this month</h3><div id="surge-pills"></div></div>
+
+<main>
+
+  <div class="section-title">Annual Overview</div>
+  <div class="card">
+    <h2>Income vs Expenditure — All Months</h2>
+    <div class="trend-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+
+  <div class="section-title">Spending Breakdown</div>
+  <div class="grid-2">
+    <div class="card">
+      <h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        Spending by Category
+        <select id="catChartType" class="chart-type-sel" onchange="switchCatChart(this.value)">
+          <option value="doughnut">Doughnut</option>
+          <option value="pie">Pie</option>
+          <option value="bar">Bar</option>
+        </select>
+      </h2>
+      <div class="chart-wrap"><canvas id="donutChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Category Breakdown</h2>
+      <div class="cat-list" id="catBars"></div>
+    </div>
+  </div>
+
+  <div class="section-title">By Account</div>
+  <div class="account-grid" id="accountGrid"></div>
+
+  <div class="section-title">Recurring Payments</div>
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.75rem">
+      <h2 style="margin-bottom:0">Subscriptions &amp; Regular Bills</h2>
+      <div class="rec-tabs">
+        <button class="rec-tab active" onclick="filterRec('all')">All</button>
+        <button class="rec-tab" onclick="filterRec('Monthly')">Monthly</button>
+        <button class="rec-tab" onclick="filterRec('Quarterly')">Quarterly</button>
+      </div>
+    </div>
+    <div id="recSummary" style="display:flex;gap:2rem;flex-wrap:wrap;margin-bottom:1.25rem;padding:.85rem 1.1rem;background:#f8fafc;border-radius:8px;border:1px solid #e9ecef;align-items:flex-start"></div>
+    <table>
+      <thead><tr>
+        <th>Description</th><th>Category</th>
+        <th style="text-align:right">Avg / Period</th>
+        <th style="text-align:center">Frequency</th>
+        <th style="text-align:right">Est. Annual</th>
+        <th style="text-align:center">Seen</th>
+      </tr></thead>
+      <tbody id="recBody"></tbody>
+    </table>
+    <div class="empty-state" id="recEmpty" style="display:none">No recurring payments detected.</div>
+  </div>
+
+  <div class="section-title">Transactions</div>
+  <div class="card">
+    <div class="txn-filter">
+      <input type="text" id="txnSearch" placeholder="Search description…" oninput="filterTxns()" />
+      <select id="txnCatFilter" onchange="filterTxns()"><option value="">All categories</option></select>
+      <select id="txnSort" onchange="filterTxns()">
+        <option value="date">Sort: Date</option>
+        <option value="amount_desc">Sort: Largest first</option>
+        <option value="amount_asc">Sort: Smallest first</option>
+        <option value="cat">Sort: Category</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody id="txnBody"></tbody>
+    </table>
+    <div class="empty-state" id="txnEmpty" style="display:none">No transactions match.</div>
+  </div>
+
+</main>
+<footer>Finance Tracker &middot; Data stored locally &middot; Powered by Claude API</footer>
+
+<!-- ── Import Statement modal ── -->
+<div id="importModal" class="ft-modal-wrap" onclick="if(event.target===this)closeImportModal()">
+  <div class="ft-modal-backdrop"></div>
+  <div class="ft-modal-box">
+    <div class="ft-modal-head">
+      <h3>Import Statement</h3>
+      <button class="ft-modal-close" onclick="closeImportModal()">&times;</button>
+    </div>
+    <div class="ft-modal-body">
+      <div class="ft-tabs">
+        <button class="ft-tab active" onclick="switchImportTab('file',this)">&#128196; Upload File</button>
+        <button class="ft-tab" onclick="switchImportTab('screenshot',this)">&#128247; Screenshot</button>
+      </div>
+      <!-- File tab -->
+      <div id="importTabFile">
+        <div class="ft-field">
+          <label>Account</label>
+          <select id="uploadAccount"><option value="">Loading…</option></select>
+        </div>
+        <div class="ft-field">
+          <label>Statement file (.csv or .pdf)</label>
+          <input type="file" id="uploadFile" accept=".csv,.pdf" />
+        </div>
+        <div id="uploadResult" style="margin-top:.5rem;font-size:.82rem"></div>
+      </div>
+      <!-- Screenshot tab -->
+      <div id="importTabScreenshot" style="display:none">
+        <div class="ft-field">
+          <label>Account</label>
+          <select id="ssAccount"><option value="">Loading…</option></select>
+        </div>
+        <div class="ft-field">
+          <label>Screenshot (.png, .jpg, .webp)</label>
+          <input type="file" id="ssFile" accept="image/*" onchange="previewScreenshot()" />
+        </div>
+        <div id="ssPreviewWrap" style="display:none">
+          <p style="font-size:.8rem;color:#6b7280;margin:.5rem 0 .3rem">Review &amp; edit extracted transactions before importing:</p>
+          <table class="ss-table">
+            <thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead>
+            <tbody id="ssPreviewBody"></tbody>
+          </table>
+          <p id="ssMsg" style="font-size:.78rem;color:#6b7280;margin-top:.5rem"></p>
+        </div>
+        <div id="ssResult" style="margin-top:.5rem;font-size:.82rem"></div>
+      </div>
+    </div>
+    <div class="ft-modal-foot">
+      <button onclick="closeImportModal()" style="background:#f3f4f6;border:none;border-radius:8px;padding:.45rem 1rem;font-size:.83rem;cursor:pointer">Cancel</button>
+      <button id="uploadBtn" onclick="doUpload()" class="import-btn">Upload &amp; Import</button>
+      <button id="ssConfirmBtn" onclick="doScreenshotImport()" class="import-btn" style="display:none">Confirm Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Transfer match modal ── -->
+<div id="xferModal" class="ft-modal-wrap" onclick="if(event.target===this)closeXferModal()">
+  <div class="ft-modal-backdrop"></div>
+  <div class="ft-modal-box">
+    <div class="ft-modal-head">
+      <h3>Link Transfer</h3>
+      <button class="ft-modal-close" onclick="closeXferModal()">&times;</button>
+    </div>
+    <div class="ft-modal-body">
+      <p style="font-size:.82rem;color:#6b7280;margin-top:0">Select the matching outgoing transaction from another account:</p>
+      <table style="width:100%;font-size:.8rem;border-collapse:collapse">
+        <thead><tr style="background:#f8fafc">
+          <th style="padding:.4rem .5rem;text-align:left;border-bottom:2px solid #e9ecef">Date</th>
+          <th style="padding:.4rem .5rem;text-align:left;border-bottom:2px solid #e9ecef">Description</th>
+          <th style="padding:.4rem .5rem;text-align:left;border-bottom:2px solid #e9ecef">Account</th>
+          <th style="padding:.4rem .5rem;text-align:right;border-bottom:2px solid #e9ecef">Amount</th>
+          <th style="border-bottom:2px solid #e9ecef"></th>
+        </tr></thead>
+        <tbody id="xferMatchBody"></tbody>
+      </table>
+      <div id="xferEmpty" style="display:none;font-size:.82rem;color:#6b7280;padding:.75rem 0">No matching transactions found (same amount ±$1 within ±4 days from a different account).</div>
+      <div id="xferMsg" style="margin-top:.6rem;font-size:.82rem"></div>
+    </div>
+    <div class="ft-modal-foot">
+      <button onclick="closeXferModal()" style="background:#f3f4f6;border:none;border-radius:8px;padding:.45rem 1rem;font-size:.83rem;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Recurring payments drill-down modal -->
+<div id="recModal" class="rec-modal-wrap" style="display:none" onclick="if(event.target===this||event.target.id==='recModalBackdrop')closeRecModal()">
+  <div class="rec-modal-backdrop" id="recModalBackdrop"></div>
+  <div class="rec-modal-box">
+    <div class="rec-modal-head">
+      <h3 id="recModalTitle"></h3>
+      <button class="rec-modal-close" onclick="closeRecModal()" title="Close">&times;</button>
+    </div>
+    <div class="rec-modal-body">
+      <table style="width:100%">
+        <thead><tr>
+          <th>Date</th><th>Description</th><th>Account</th><th style="text-align:right">Amount</th>
+        </tr></thead>
+        <tbody id="recModalBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const ALL_DATA   = {{ all_data_json }};
+const MONTHS     = {{ months_json }};
+const TREND_ALL  = {{ trend_all_json }};
+const DEFAULT    = "{{ default_month }}";
+const RECURRING  = {{ recurring_json }};
+
+const PALETTE = ['#3b82f6','#6366f1','#8b5cf6','#ec4899','#f43f5e','#f97316','#eab308','#22c55e','#14b8a6','#06b6d4','#0ea5e9','#a855f7','#d946ef','#84cc16','#64748b','#94a3b8'];
+
+const $id = id => document.getElementById(id);
+
+function fmtAmt(v, sign) {
+  const s = Math.abs(v).toLocaleString('en-AU', {minimumFractionDigits:2, maximumFractionDigits:2});
+  if (sign) return (v >= 0 ? '+$' : '\u2212$') + s;
+  return '$' + s;
+}
+function mLabel(ym) {
+  const [y,m] = ym.split('-');
+  return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+y;
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+let donutChart = null, trendChart = null, curTxns = [];
+let _catByCat = {};  // last rendered category data, for chart type switching
+
+const CATEGORIES = ['Coffee','Dining','Entertainment','Groceries','Health','Housing',
+  'Income','Insurance','Inter-account Transfer','Investments','Other','PayID Transfer',
+  'Credit Card Payment','Shopping','Subscriptions','Transport','Travel','Utilities'];
+
+function editCategory(id, currentCat, td) {
+  const sel = document.createElement('select');
+  sel.style.cssText = 'font-size:.78rem;padding:1px 4px;border-radius:4px;border:1px solid #6366f1;background:#f5f3ff;cursor:pointer';
+  CATEGORIES.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    if (c === currentCat) o.selected = true;
+    sel.appendChild(o);
+  });
+  const revert = () => {
+    if (td.querySelector('select'))
+      td.innerHTML = catBadge(id, currentCat);
+  };
+  td.innerHTML = '';
+  td.appendChild(sel);
+  sel.focus();
+  sel.addEventListener('change', () => patchCategory(id, sel.value, td));
+  sel.addEventListener('keydown', e => { if (e.key === 'Escape') revert(); });
+  sel.addEventListener('blur', () => setTimeout(revert, 150));
+}
+
+function catBadge(id, cat) {
+  return `<span class="badge cat-edit" data-id="${id}" data-cat="${esc(cat||'')}" onclick="editCategory(+this.dataset.id, this.dataset.cat, this.parentNode)" title="Click to change category">${esc(cat||'\u2014')}</span>`;
+}
+
+function patchCategory(id, newCat, td) {
+  td.innerHTML = `<span class="badge cat-edit" style="opacity:.5">${esc(newCat)}</span>`;
+  fetch('/update-category', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({id, category: newCat})
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      // Mirror server normalisation: strip ING receipt prefix before bulk-matching
+      const normDesc = t => (t.description||'').includes('|')
+        ? t.description.split('|').pop().trim()
+        : t.description;
+      const target = curTxns.find(x => x.id === id);
+      if (target) {
+        const merchant = normDesc(target);
+        curTxns.forEach(t => { if (normDesc(t) === merchant) t.category = newCat; });
+      }
+      td.innerHTML = catBadge(id, newCat);
+      if (data.updated > 1) filterTxns();  // re-render all rows that changed
+    } else {
+      td.innerHTML = `<span class="badge" style="background:#fee2e2;color:#dc2626" title="${esc(data.error||'Error')}">${esc(newCat)} ⚠</span>`;
+    }
+  })
+  .catch(() => {
+    td.innerHTML = `<span class="badge" style="background:#fee2e2;color:#dc2626">⚠ error</span>`;
+  });
+}
+
+// Build selector
+const sel = $id('monthSelect');
+MONTHS.forEach(m => {
+  const o = document.createElement('option');
+  o.value = m; o.textContent = mLabel(m);
+  if (m === DEFAULT) o.selected = true;
+  sel.appendChild(o);
+});
+sel.addEventListener('change', () => render(sel.value));
+
+function render(month) {
+  const d = ALL_DATA[month]; if (!d) return;
+  $id('month-meta').textContent = mLabel(month) + ' \u00b7 ' + d.transaction_count + ' transactions';
+
+  $id('kpi-income').textContent      = fmtAmt(d.income);
+  $id('kpi-expenditure').textContent = fmtAmt(d.expenditure);
+  $id('kpi-net').textContent         = fmtAmt(d.net, true);
+  $id('kpi-net').className = 'kpi-value ' + (d.net >= 0 ? 'positive' : 'negative');
+  $id('kpi-savings').textContent = d.income > 0 ? Math.round(d.net/d.income*100)+'%' : '\u2014';
+
+  const sb = $id('surge-bar');
+  if (d.surges && d.surges.length) {
+    sb.style.display = 'block';
+    $id('surge-pills').innerHTML = d.surges.map(s =>
+      `<span class="surge-pill">${esc(s.category)}: ${fmtAmt(s.this_month)} <strong>(+${s.pct_above}% vs avg)</strong></span>`
+    ).join('');
+  } else { sb.style.display = 'none'; }
+
+  renderDonut(d.by_category);
+  renderTrend(month);
+  renderCatBars(d.by_category);
+  renderAccounts(d.by_account);
+  curTxns = d.transactions || [];
+  buildCatFilter(curTxns);
+  filterTxns();
+}
+
+function renderDonut(byCat) {
+  _catByCat = byCat;
+  const labels = Object.keys(byCat), amounts = Object.values(byCat);
+  const type = ($id('catChartType') || {}).value || 'doughnut';
+
+  // Destroy and recreate if type changed
+  if (donutChart && donutChart.config.type !== type) { donutChart.destroy(); donutChart = null; }
+
+  if (donutChart) {
+    donutChart.data.labels = labels;
+    donutChart.data.datasets[0].data = amounts;
+    donutChart.data.datasets[0].backgroundColor = PALETTE.slice(0, labels.length);
+    donutChart.update(); return;
+  }
+  if (!labels.length) return;
+
+  if (type === 'bar') {
+    donutChart = new Chart($id('donutChart'), {
+      type: 'bar',
+      data: { labels, datasets: [{ data: amounts, backgroundColor: PALETTE.slice(0, labels.length), borderRadius: 4 }] },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${fmtAmt(c.parsed.x)}` } } },
+        scales: { x: { beginAtZero: true, ticks: { callback: v => '$' + v.toLocaleString('en-AU') } }, y: { grid: { display: false } } }
+      }
+    });
+  } else {
+    donutChart = new Chart($id('donutChart'), {
+      type,
+      data: { labels, datasets: [{ data: amounts, backgroundColor: PALETTE.slice(0, labels.length), borderWidth: 2, borderColor: '#fff', hoverOffset: 10 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: type === 'doughnut' ? '60%' : 0,
+        plugins: { legend: { position: 'right', labels: { font: { size: 11 }, padding: 10, boxWidth: 12 } },
+          tooltip: { callbacks: { label: c => ` ${c.label}: ${fmtAmt(c.parsed)}` } } }
+      }
+    });
+  }
+}
+
+function switchCatChart(type) {
+  if (donutChart) { donutChart.destroy(); donutChart = null; }
+  renderDonut(_catByCat);
+}
+
+function renderTrend(selectedMonth) {
+  const labels  = TREND_ALL.map(d => d.label);
+  const incomes = TREND_ALL.map(d => d.income);
+  const spends  = TREND_ALL.map(d => d.expenditure);
+  const incBg   = TREND_ALL.map(d => d.month===selectedMonth ? 'rgba(74,222,128,0.9)'  : 'rgba(74,222,128,0.3)');
+  const spBg    = TREND_ALL.map(d => d.month===selectedMonth ? 'rgba(248,113,113,0.9)' : 'rgba(248,113,113,0.3)');
+  if (trendChart) {
+    trendChart.data.datasets[0].data = incomes; trendChart.data.datasets[0].backgroundColor = incBg;
+    trendChart.data.datasets[1].data = spends;  trendChart.data.datasets[1].backgroundColor = spBg;
+    trendChart.update(); return;
+  }
+  trendChart = new Chart($id('trendChart'), {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label:'Income',      data:incomes, backgroundColor:incBg, borderRadius:4 },
+      { label:'Expenditure', data:spends,  backgroundColor:spBg,  borderRadius:4 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{position:'top',labels:{font:{size:11}}},
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmtAmt(c.parsed.y)}`}} },
+      scales: { y:{beginAtZero:true, ticks:{callback:v=>'$'+v.toLocaleString('en-AU')}, grid:{color:'#f3f4f6'}}, x:{grid:{display:false}} }
+    }
+  });
+}
+
+function renderCatBars(byCat) {
+  const max = Math.max(...Object.values(byCat), 1);
+  $id('catBars').innerHTML = Object.entries(byCat).map(([c,a]) =>
+    `<div class="cat-row"><span class="cat-name">${esc(c)}</span><div class="cat-bar-wrap"><div class="cat-bar" style="width:${Math.max((a/max)*100,1).toFixed(1)}%"></div></div><span class="cat-amount">${fmtAmt(a)}</span></div>`
+  ).join('');
+}
+
+function renderAccounts(byAcc) {
+  $id('accountGrid').innerHTML = Object.entries(byAcc).map(([acc,v]) => {
+    const n = v.income - v.expenditure;
+    const ti = v.transfers_in || 0, to_ = v.transfers_out || 0;
+    const transfersHtml = (ti > 0 || to_ > 0)
+      ? `<div class="account-stat transfers-row">
+           <span class="stat-label" title="Transfers excluded from totals above">Transfers ↕</span>
+           <span class="stat-val xfer">${ti > 0 ? '+'+fmtAmt(ti) : ''}${ti > 0 && to_ > 0 ? ' / ' : ''}${to_ > 0 ? '−'+fmtAmt(to_) : ''}</span>
+         </div>`
+      : '';
+    return `<div class="account-card"><h3>${esc(acc)}</h3>
+      <div class="account-stat"><span class="stat-label">Money In</span><span class="stat-val in">${fmtAmt(v.income)}</span></div>
+      <div class="account-stat"><span class="stat-label">Money Out</span><span class="stat-val out">${fmtAmt(v.expenditure)}</span></div>
+      <div class="account-stat"><span class="stat-label">Net</span><span class="stat-val ${n>=0?'in':'out'}">${fmtAmt(n,true)}</span></div>
+      ${transfersHtml}
+    </div>`;
+  }).join('');
+}
+
+function buildCatFilter(txns) {
+  const sel = $id('txnCatFilter'), prev = sel.value;
+  sel.innerHTML = '<option value="">All categories</option>';
+  [...new Set(txns.map(t=>t.category).filter(Boolean))].sort().forEach(c => {
+    const o = document.createElement('option'); o.value=c; o.textContent=c;
+    if(c===prev) o.selected=true; sel.appendChild(o);
+  });
+}
+
+function filterTxns() {
+  const q   = $id('txnSearch').value.toLowerCase();
+  const cat = $id('txnCatFilter').value;
+  const srt = $id('txnSort').value;
+  let rows = curTxns.filter(t => (!q||t.description.toLowerCase().includes(q)) && (!cat||t.category===cat));
+  if (srt==='amount_desc') rows.sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount));
+  else if (srt==='amount_asc') rows.sort((a,b)=>Math.abs(a.amount)-Math.abs(b.amount));
+  else if (srt==='cat') rows.sort((a,b)=>(a.category||'').localeCompare(b.category||''));
+  $id('txnBody').innerHTML = rows.map(t => {
+    const linked = t.transfer_peer_id;
+    const xferBtn = (!linked && t.amount > 0)
+      ? `<button class="xfer-btn" title="Link as inter-account transfer" onclick="openXferModal(${t.id})">&#8651;</button>`
+      : (linked ? `<span title="Linked transfer" style="font-size:.75rem;color:#6366f1">&#8651;</span>` : '');
+    const catCell = catBadge(t.id, t.category) + xferBtn;
+    return `<tr><td>${esc(t.date)}</td><td>${esc(t.description)}</td><td>${catCell}</td><td style="color:#6b7280;font-size:.77rem">${esc(t.account||'')}</td><td class="amount-cell ${t.amount<0?'debit':'credit'}">${t.amount<0?'\u2212':'+'}${fmtAmt(t.amount)}</td></tr>`;
+  }).join('');
+  $id('txnEmpty').style.display = rows.length ? 'none' : 'block';
+}
+
+render(DEFAULT);
+
+// ── Import Statement Modal ────────────────────────────────────────────────────
+
+let _importTab = 'file';
+let _ssTransactions = [];  // parsed screenshot transactions for review
+
+function openImportModal() {
+  $id('importModal').classList.add('open');
+  // Populate account dropdowns from server
+  fetch('/accounts-config').then(r => r.json()).then(accounts => {
+    const opts = accounts.map(a => `<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.format)})</option>`).join('');
+    $id('uploadAccount').innerHTML = opts;
+    $id('ssAccount').innerHTML = opts;
+  });
+  $id('uploadResult').textContent = '';
+  $id('ssResult').textContent = '';
+  $id('ssPreviewWrap').style.display = 'none';
+  _ssTransactions = [];
+}
+
+function closeImportModal() {
+  $id('importModal').classList.remove('open');
+  $id('ssConfirmBtn').style.display = 'none';
+  $id('uploadBtn').style.display = '';
+}
+
+function switchImportTab(tab, btn) {
+  _importTab = tab;
+  document.querySelectorAll('.ft-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  $id('importTabFile').style.display = tab === 'file' ? '' : 'none';
+  $id('importTabScreenshot').style.display = tab === 'screenshot' ? '' : 'none';
+  $id('uploadBtn').style.display = tab === 'file' ? '' : 'none';
+  $id('ssConfirmBtn').style.display = (tab === 'screenshot' && _ssTransactions.length) ? '' : 'none';
+}
+
+function doUpload() {
+  const account = $id('uploadAccount').value;
+  const file = $id('uploadFile').files[0];
+  const res = $id('uploadResult');
+  if (!file) { res.textContent = '⚠ Please select a file.'; return; }
+  $id('uploadBtn').disabled = true;
+  res.innerHTML = '<span style="color:#6b7280">Uploading & processing…</span>';
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('account', account);
+  fetch('/upload-statement', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      $id('uploadBtn').disabled = false;
+      if (d.ok) {
+        res.innerHTML = `<span style="color:#16a34a">✓ Imported ${d.imported} transactions across ${d.months.join(', ')}. Reloading…</span>`;
+        setTimeout(() => location.reload(), 1500);
+      } else {
+        res.innerHTML = `<span style="color:#dc2626">⚠ ${esc(d.error||'Unknown error')}</span>`;
+      }
+    })
+    .catch(e => { $id('uploadBtn').disabled = false; res.innerHTML = `<span style="color:#dc2626">⚠ ${e.message}</span>`; });
+}
+
+// ── Screenshot tab ────────────────────────────────────────────────────────────
+
+function previewScreenshot() {
+  const file = $id('ssFile').files[0];
+  const res = $id('ssResult');
+  if (!file) return;
+  res.innerHTML = '<span style="color:#6b7280">Sending to Claude for extraction…</span>';
+  $id('ssPreviewWrap').style.display = 'none';
+  $id('ssConfirmBtn').style.display = 'none';
+  const fd = new FormData();
+  fd.append('file', file);
+  fetch('/parse-screenshot', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok) { res.innerHTML = `<span style="color:#dc2626">⚠ ${esc(d.error||'Error')}</span>`; return; }
+      _ssTransactions = d.transactions;
+      res.innerHTML = `<span style="color:#6b7280">${d.transactions.length} transactions extracted. Review below:</span>`;
+      $id('ssPreviewBody').innerHTML = d.transactions.map((t, i) =>
+        `<tr>
+          <td><input value="${esc(t.date||'')}" oninput="_ssTransactions[${i}].date=this.value" /></td>
+          <td><input value="${esc(t.description||'')}" oninput="_ssTransactions[${i}].description=this.value" /></td>
+          <td><input value="${t.amount||0}" oninput="_ssTransactions[${i}].amount=+this.value" style="width:80px" /></td>
+        </tr>`
+      ).join('');
+      $id('ssPreviewWrap').style.display = '';
+      $id('ssConfirmBtn').style.display = '';
+    })
+    .catch(e => { res.innerHTML = `<span style="color:#dc2626">⚠ ${e.message}</span>`; });
+}
+
+function doScreenshotImport() {
+  const account = $id('ssAccount').value;
+  const res = $id('ssResult');
+  if (!_ssTransactions.length) return;
+  $id('ssConfirmBtn').disabled = true;
+  fetch('/confirm-screenshot-import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ transactions: _ssTransactions, account })
+  })
+  .then(r => r.json())
+  .then(d => {
+    $id('ssConfirmBtn').disabled = false;
+    if (d.ok) {
+      res.innerHTML = `<span style="color:#16a34a">✓ Imported ${d.imported} transactions. Reloading…</span>`;
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      res.innerHTML = `<span style="color:#dc2626">⚠ ${esc(d.error||'Error')}</span>`;
+    }
+  })
+  .catch(e => { $id('ssConfirmBtn').disabled = false; res.innerHTML = `<span style="color:#dc2626">⚠ ${e.message}</span>`; });
+}
+
+// ── Transfer link modal ───────────────────────────────────────────────────────
+
+let _xferSourceId = null;
+
+function openXferModal(id) {
+  _xferSourceId = id;
+  $id('xferModal').classList.add('open');
+  $id('xferMatchBody').innerHTML = '<tr><td colspan="5" style="padding:.6rem;color:#6b7280;text-align:center">Looking for matches…</td></tr>';
+  $id('xferEmpty').style.display = 'none';
+  $id('xferMsg').textContent = '';
+  fetch(`/find-transfer-matches?id=${id}`)
+    .then(r => r.json())
+    .then(matches => {
+      if (!matches.length) {
+        $id('xferMatchBody').innerHTML = '';
+        $id('xferEmpty').style.display = '';
+        return;
+      }
+      $id('xferMatchBody').innerHTML = matches.map(m =>
+        `<tr>
+          <td style="padding:.35rem .5rem;border-bottom:1px solid #f1f5f9">${esc(m.date)}</td>
+          <td style="padding:.35rem .5rem;border-bottom:1px solid #f1f5f9;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(m.description)}">${esc(m.description)}</td>
+          <td style="padding:.35rem .5rem;border-bottom:1px solid #f1f5f9;color:#6b7280">${esc(m.account)}</td>
+          <td style="padding:.35rem .5rem;border-bottom:1px solid #f1f5f9;text-align:right;color:${m.amount<0?'#dc2626':'#16a34a'}">${m.amount<0?'\u2212':'+'}${fmtAmt(m.amount)}</td>
+          <td style="padding:.35rem .5rem;border-bottom:1px solid #f1f5f9"><button onclick="doLink(${m.id})" style="background:#6366f1;color:#fff;border:none;border-radius:6px;padding:.25rem .7rem;font-size:.78rem;cursor:pointer">Link</button></td>
+        </tr>`
+      ).join('');
+    })
+    .catch(() => { $id('xferMatchBody').innerHTML = '<tr><td colspan="5" style="color:#dc2626">Error loading matches.</td></tr>'; });
+}
+
+function closeXferModal() {
+  $id('xferModal').classList.remove('open');
+}
+
+function doLink(peerId) {
+  fetch('/link-transfers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id_a: _xferSourceId, id_b: peerId })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.ok) {
+      // Update both transactions in curTxns
+      [_xferSourceId, peerId].forEach(id => {
+        const t = curTxns.find(x => x.id === id);
+        if (t) { t.category = 'Inter-account Transfer'; t.transfer_peer_id = (id === _xferSourceId ? peerId : _xferSourceId); }
+      });
+      closeXferModal();
+      filterTxns();
+    } else {
+      $id('xferMsg').innerHTML = `<span style="color:#dc2626">⚠ ${esc(d.error||'Error')}</span>`;
+    }
+  });
+}
+
+let recFilter = 'all';
+
+function filterRec(f) {
+  recFilter = f;
+  document.querySelectorAll('.rec-tab').forEach(b =>
+    b.classList.toggle('active', b.textContent === (f === 'all' ? 'All' : f))
+  );
+  renderRecurring();
+}
+
+function renderRecurring() {
+  const rows = recFilter === 'all' ? RECURRING : RECURRING.filter(r => r.frequency === recFilter);
+
+  const monthly   = RECURRING.filter(r => r.frequency === 'Monthly');
+  const quarterly = RECURRING.filter(r => r.frequency === 'Quarterly');
+  const mTotal = monthly.reduce((s, r) => s + r.avg_amount, 0);
+  const qTotal = quarterly.reduce((s, r) => s + r.avg_amount, 0);
+  const aTotal = RECURRING.reduce((s, r) => s + r.annual_cost, 0);
+
+  document.getElementById('recSummary').innerHTML = `
+    <div class="rec-summary-item">
+      <span class="rec-summary-label">Monthly Commitment</span>
+      <span class="rec-summary-value" style="color:var(--red)">${fmtAmt(mTotal)}<span style="font-size:.75rem;font-weight:400;color:var(--muted)">/mo</span></span>
+      <span class="rec-summary-sub">${monthly.length} subscription${monthly.length===1?'':'s'}</span>
+    </div>
+    <div class="rec-divider"></div>
+    <div class="rec-summary-item">
+      <span class="rec-summary-label">Quarterly Bills</span>
+      <span class="rec-summary-value" style="color:var(--red)">${fmtAmt(qTotal)}<span style="font-size:.75rem;font-weight:400;color:var(--muted)">/qtr</span></span>
+      <span class="rec-summary-sub">${quarterly.length} payment${quarterly.length===1?'':'s'}</span>
+    </div>
+    <div class="rec-divider"></div>
+    <div class="rec-summary-item">
+      <span class="rec-summary-label">Estimated Annual Total</span>
+      <span class="rec-summary-value" style="color:var(--red)">${fmtAmt(aTotal)}</span>
+      <span class="rec-summary-sub">committed recurring spend</span>
+    </div>
+  `;
+
+  const freqStyle = {
+    Monthly:   'background:#dbeafe;color:#1d4ed8',
+    Quarterly: 'background:#dcfce7;color:#15803d',
+  };
+
+  document.getElementById('recBody').innerHTML = rows.map(r => {
+    const idx = RECURRING.indexOf(r);
+    const seenLabel = `${r.occurrences}&times;<br><span style="font-size:.68rem">${r.last_seen}</span>`;
+    return `<tr>
+      <td class="rec-clickable" onclick="openRecModal(${idx})" title="Show ${r.occurrences} transaction${r.occurrences===1?'':'s'}">${esc(r.description)}</td>
+      <td><span class="badge">${esc(r.category || '\u2014')}</span></td>
+      <td class="amount-cell debit">${fmtAmt(r.avg_amount)}</td>
+      <td style="text-align:center"><span class="badge" style="${freqStyle[r.frequency]||''}">${esc(r.frequency)}</span></td>
+      <td class="amount-cell debit">${fmtAmt(r.annual_cost)}</td>
+      <td style="text-align:center"><span class="seen-link" onclick="openRecModal(${idx})" title="Show transactions">${seenLabel}</span></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('recEmpty').style.display = rows.length ? 'none' : 'block';
+}
+
+renderRecurring();
+
+function openRecModal(idx) {
+  const r = RECURRING[idx];
+  document.getElementById('recModalTitle').textContent = r.description + '  \u2014  ' + r.occurrences + ' occurrence' + (r.occurrences===1?'':'s');
+  document.getElementById('recModalBody').innerHTML = r.txns.map(t =>
+    `<tr>
+      <td>${esc(t.date)}</td>
+      <td style="font-size:.77rem;color:#4b5563;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.description)}">${esc(t.description)}</td>
+      <td style="color:#6b7280;font-size:.77rem">${esc(t.account)}</td>
+      <td class="amount-cell debit">${fmtAmt(t.amount)}</td>
+    </tr>`
+  ).join('');
+  document.getElementById('recModal').style.display = 'flex';
+}
+
+function closeRecModal() {
+  document.getElementById('recModal').style.display = 'none';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeRecModal(); });
+</script>
+
+<!-- ── Chat widget ─────────────────────────────────────────────────── -->
+<button id="chatBtn" onclick="toggleChat()" title="Ask your finance assistant">💬</button>
+<div id="chatPanel">
+  <div id="chatHeader">
+    <span>🤖 Finance Assistant</span>
+    <button onclick="toggleChat()" title="Close">✕</button>
+  </div>
+  <div id="chatMessages">
+    <div class="msg bot">Hi! Ask me anything about your finances.
+
+Examples:
+• How much did I spend on coffee in Feb?
+• Compare my income in March vs August
+• What were my top 5 expenses last month?
+• Show all housing costs in 2025</div>
+  </div>
+  <div id="chatInputRow">
+    <input id="chatInput" type="text" placeholder="Ask about your finances…" autocomplete="off" />
+    <button id="chatSend" onclick="sendChat()" title="Send">↑</button>
+  </div>
+</div>
+
+<script>
+// ── Chat widget ──────────────────────────────────────────────────────
+function toggleChat() {
+  const panel = document.getElementById('chatPanel');
+  const btn   = document.getElementById('chatBtn');
+  const open  = panel.style.display !== 'flex';
+  panel.style.display = open ? 'flex' : 'none';
+  btn.textContent = open ? '✕' : '💬';
+  if (open) document.getElementById('chatInput').focus();
+}
+
+function appendMsg(role, text, sql) {
+  const box = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  if (sql) {
+    const sqlDiv = document.createElement('div');
+    sqlDiv.className = 'msg-sql';
+    const toggle = document.createElement('span');
+    toggle.className = 'sql-toggle';
+    toggle.textContent = 'SQL ▾';
+    const pre = document.createElement('pre');
+    pre.textContent = sql;
+    pre.style.display = 'none';
+    toggle.onclick = () => {
+      pre.style.display = pre.style.display ? '' : 'none';
+      toggle.textContent = pre.style.display ? 'SQL ▾' : 'SQL ▴';
+    };
+    sqlDiv.appendChild(toggle);
+    sqlDiv.appendChild(pre);
+    div.appendChild(sqlDiv);
+  }
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+async function sendChat() {
+  const input  = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSend');
+  const question = input.value.trim();
+  if (!question) return;
+
+  input.value = '';
+  sendBtn.disabled = true;
+  appendMsg('user', question);
+  const thinking = appendMsg('bot thinking', '⋯ thinking…');
+
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    const data = await res.json();
+    thinking.remove();
+    if (data.error) {
+      appendMsg('bot', '⚠ ' + data.error);
+    } else {
+      appendMsg('bot', data.answer, data.sql);
+    }
+  } catch (_) {
+    thinking.remove();
+    appendMsg('bot', '⚠ Could not reach the server.\nStart it with: python server.py --skip-process');
+  }
+
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+</script>
+</body>
+</html>

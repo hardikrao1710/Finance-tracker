@@ -1,0 +1,66 @@
+# Claude model for categorisation and PDF vision fallback
+anthropic_model: claude-haiku-4-5
+
+# ── Accounts ──────────────────────────────────────────────────────────────────
+# Drop statements into data/imports/<bank>/ — subfolders are created automatically.
+# file_pattern matches the filename only (not the path).
+# columns only needed for csv format; pdf uses pdfplumber + Claude vision
+accounts:
+  - name: "CommBank Everyday"
+    file_pattern: "commbank-*.csv"
+    bank: commbank
+    format: csv
+    columns:
+      date: "Date"
+      description: "Description"
+      amount: "Amount"          # signed: negative = debit
+      debit: null
+      credit: null
+      balance: "Balance"
+      date_format: "%d/%m/%Y"
+
+  - name: "NAB Everyday"
+    file_pattern: "nab*.pdf"
+    bank: nab
+    format: pdf
+
+  - name: "ING Everyday"
+    file_pattern: "ing*.pdf"
+    bank: ing
+    format: pdf
+
+  - name: "ANZ Credit Card"
+    file_pattern: "anz-*.pdf"
+    bank: anz_cc
+    format: pdf
+
+  - name: "CommBank Offset"
+    file_pattern: "commbank-*.pdf"
+    bank: commbank
+    format: pdf
+
+# ── Categories ────────────────────────────────────────────────────────────────
+categories:
+  - Income
+  - Housing
+  - Groceries
+  - Dining
+  - Transport
+  - Travel
+  - Entertainment
+  - Shopping
+  - Health
+  - Utilities
+  - Subscriptions
+  - Insurance
+  - Investments
+  - Inter-account Transfer
+  - Credit Card Payment
+  - Other
+
+# ── Analysis thresholds ───────────────────────────────────────────────────────
+# Surge: flag a category when this month's spend is >N% above its 3-month avg
+surge_threshold_pct: 50
+
+# Big event: flag any single transaction above this AUD amount
+big_event_threshold: 500

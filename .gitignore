@@ -1,0 +1,16 @@
+# Finance Tracker git ignore
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+data/imports/
+data/reports/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+.env
+node_modules/
+frontend/dist/
+*.db-wal
+*.db-shm
+
