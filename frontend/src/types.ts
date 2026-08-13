@@ -68,12 +68,30 @@ export interface RecurringPayment {
   txns: RecurringTxn[]
 }
 
+export interface AnnualSummary {
+  by_year: Record<string, Record<string, number>>
+  accounts_present: string[]
+  year_accounts: Record<string, string[]>
+}
+
+export interface BillAlert {
+  name: string
+  last_paid: string
+  next_due: string
+  days_until: number
+  status: 'green' | 'amber' | 'red'
+  avg_amount: number
+  account: string
+}
+
 export interface AppData {
   months: string[]
   default_month: string
   all_data: Record<string, MonthData>
   trend_all: TrendPoint[]
   recurring: RecurringPayment[]
+  annual: AnnualSummary
+  bills: BillAlert[]
 }
 
 export interface AccountConfig {

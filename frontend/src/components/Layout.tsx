@@ -1,11 +1,10 @@
-import { MessageSquare, Upload } from 'lucide-react'
+import { Upload } from 'lucide-react'
 
 interface Props {
   months: string[]
   activeMonth: string
   onMonthChange: (m: string) => void
   onImportClick: () => void
-  onChatClick: () => void
 }
 
 function monthLabel(m: string) {
@@ -14,7 +13,7 @@ function monthLabel(m: string) {
   return `${names[parseInt(mo, 10) - 1]} ${y}`
 }
 
-export default function Layout({ months, activeMonth, onMonthChange, onImportClick, onChatClick }: Props) {
+export default function Layout({ months, activeMonth, onMonthChange, onImportClick }: Props) {
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 h-14 flex items-center gap-4">
@@ -36,12 +35,6 @@ export default function Layout({ months, activeMonth, onMonthChange, onImportCli
             className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 transition-colors"
           >
             <Upload size={15} /> Import
-          </button>
-          <button
-            onClick={onChatClick}
-            className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
-          >
-            <MessageSquare size={15} /> Chat
           </button>
         </div>
       </div>

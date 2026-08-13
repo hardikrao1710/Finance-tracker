@@ -44,7 +44,7 @@ def _add_dev_cors(response):
 def api_data():
     """Aggregate analysis data consumed by the React frontend."""
     try:
-        from processors.analyzer import analyze_all, detect_recurring_payments
+        from processors.analyzer import analyze_all, detect_recurring_payments, compute_annual_summary, detect_bills
         from utils.storage import get_all_transactions, init_db
 
         init_db(str(DB_PATH))
@@ -74,6 +74,8 @@ def api_data():
 
         transactions = get_all_transactions(str(DB_PATH))
         recurring = detect_recurring_payments(transactions)
+        annual = compute_annual_summary(transactions)
+        bills = detect_bills(transactions)
 
         return jsonify({
             "months": months,
@@ -81,6 +83,8 @@ def api_data():
             "all_data": all_data,
             "trend_all": trend_all,
             "recurring": recurring,
+            "annual": annual,
+            "bills": bills,
         })
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": str(exc)}), 500

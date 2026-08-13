@@ -1,13 +1,16 @@
+import { ChevronRight } from 'lucide-react'
+
 interface Props {
   byCategory: Record<string, number>
   expenditure: number
+  onCategoryClick?: (cat: string) => void
 }
 
 const COLORS = ['bg-indigo-500','bg-purple-500','bg-pink-500','bg-amber-500','bg-emerald-500','bg-blue-500','bg-red-400','bg-teal-500','bg-orange-500','bg-lime-500']
 
 function fmt(n: number) { return `$${Math.round(n).toLocaleString('en-AU')}` }
 
-export default function CategoryBars({ byCategory, expenditure }: Props) {
+export default function CategoryBars({ byCategory, expenditure, onCategoryClick }: Props) {
   const entries = Object.entries(byCategory).slice(0, 10)
   if (entries.length === 0) return null
 
@@ -18,9 +21,16 @@ export default function CategoryBars({ byCategory, expenditure }: Props) {
         {entries.map(([cat, amount], i) => {
           const pct = expenditure > 0 ? (amount / expenditure) * 100 : 0
           return (
-            <div key={cat}>
+            <button
+              key={cat}
+              onClick={() => onCategoryClick?.(cat)}
+              className="group w-full text-left rounded-md px-1 -mx-1 hover:bg-slate-50 transition-colors"
+            >
               <div className="flex justify-between text-xs text-slate-600 mb-1">
-                <span>{cat}</span>
+                <span className="flex items-center gap-1">
+                  {cat}
+                  <ChevronRight size={12} className="text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </span>
                 <span className="font-medium">{fmt(amount)} <span className="text-slate-400">({pct.toFixed(0)}%)</span></span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -29,7 +39,7 @@ export default function CategoryBars({ byCategory, expenditure }: Props) {
                   style={{ width: `${Math.min(pct, 100)}%` }}
                 />
               </div>
-            </div>
+            </button>
           )
         })}
       </div>

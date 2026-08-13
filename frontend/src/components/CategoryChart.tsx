@@ -5,6 +5,7 @@ const COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#ef
 
 interface Props {
   byCategory: Record<string, number>
+  onCategoryClick?: (cat: string) => void
 }
 
 type ChartType = 'pie' | 'bar'
@@ -13,7 +14,7 @@ function fmt(n: number) {
   return `$${Math.round(n).toLocaleString('en-AU')}`
 }
 
-export default function CategoryChart({ byCategory }: Props) {
+export default function CategoryChart({ byCategory, onCategoryClick }: Props) {
   const [type, setType] = useState<ChartType>('pie')
 
   const data = Object.entries(byCategory)
@@ -50,6 +51,9 @@ export default function CategoryChart({ byCategory }: Props) {
             <Pie data={data} cx="50%" cy="50%" outerRadius={95} dataKey="value"
               label={({ name, percent }: { name?: string; percent?: number }) => (percent ?? 0) > 0.05 ? `${(name ?? '').split(' ')[0]} ${((percent ?? 0)*100).toFixed(0)}%` : ''}
               labelLine={false}
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              onClick={(entry: any) => onCategoryClick?.(entry.name)}
+              cursor={onCategoryClick ? 'pointer' : undefined}
             >
               {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
             </Pie>
@@ -60,7 +64,10 @@ export default function CategoryChart({ byCategory }: Props) {
             <XAxis type="number" tickFormatter={v => `$${(v/1000).toFixed(0)}k`} tick={{ fontSize: 11 }} />
             <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={80} />
             <Tooltip formatter={(v) => fmt(v as number)} />
-            <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+            <Bar dataKey="value" radius={[0, 4, 4, 0]} cursor={onCategoryClick ? 'pointer' : undefined}
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              onClick={(entry: any) => onCategoryClick?.(entry.name)}
+            >
               {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
             </Bar>
           </BarChart>

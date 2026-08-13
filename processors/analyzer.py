@@ -219,3 +219,144 @@ def detect_recurring_payments(transactions: list[dict]) -> list[dict]:
         })
 
     return sorted(results, key=lambda x: -x["annual_cost"])
+
+
+def compute_annual_summary(transactions: list[dict]) -> dict:
+    """
+    Return annual spend breakdown and coverage info.
+    {
+      by_year: {year: {category: total}},
+      accounts_present: [...],
+      year_accounts: {year: [accounts seen that year]},
+    }
+    """
+    from collections import defaultdict
+
+    _EXCL = {"Inter-account Transfer", "Credit Card Payment", "Income"}
+
+    by_year: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    year_accounts: dict[str, set] = defaultdict(set)
+    all_accounts: set = set()
+
+    for t in transactions:
+        if (t.get("amount") or 0) >= 0:
+            continue
+        if t.get("category") in _EXCL:
+            continue
+        year = (t.get("month") or t.get("date", "")[:7])[:4]
+        if not year.isdigit():
+            continue
+        cat = t.get("category") or "Other"
+        by_year[year][cat] += abs(t["amount"])
+        acct = t.get("account") or ""
+        if acct:
+            year_accounts[year].add(acct)
+            all_accounts.add(acct)
+
+    return {
+        "by_year": {
+            yr: {cat: round(amt, 2) for cat, amt in sorted(cats.items(), key=lambda x: -x[1])}
+            for yr, cats in sorted(by_year.items())
+        },
+        "accounts_present": sorted(all_accounts),
+        "year_accounts": {yr: sorted(accts) for yr, accts in year_accounts.items()},
+    }
+
+
+def detect_bills(transactions: list[dict]) -> list[dict]:
+    """
+    Detect upcoming bills by finding credit card payments and large predictable
+    direct debits, then projecting the next due date.
+    Status: green >14 days, amber 7-14, red <7.
+    """
+    from collections import defaultdict
+    from datetime import date, timedelta
+    import re
+
+    _BILL_CATEGORIES = {"Credit Card Payment"}
+    _BILL_KEYWORDS = re.compile(
+        r"(credit card|cc payment|card payment|bpay|bill payment|direct debit|anz payment)",
+        re.IGNORECASE,
+    )
+
+    today = date.today()
+
+    # Group candidate transactions: credit card payments OR bill-keyword descriptions
+    groups: dict[str, list] = defaultdict(list)
+    for t in transactions:
+        amt = t.get("amount") or 0
+        if amt >= 0:
+            continue
+        cat = t.get("category") or ""
+        desc = t.get("description") or ""
+        acct = t.get("account") or ""
+
+        if cat in _BILL_CATEGORIES:
+            # Key: "ANZ Credit Card" → "ANZ Credit Card payment"
+            key = f"{acct} payment" if acct else cat
+        elif _BILL_KEYWORDS.search(desc):
+            key = desc[:40].strip()
+        else:
+            continue
+
+        groups[key].append(t)
+
+    results = []
+    for name, txns in groups.items():
+        if len(txns) < 2:
+            continue
+
+        # Compute typical day-of-month from payment dates
+        days = []
+        for t in txns:
+            try:
+                days.append(int(t["date"].split("-")[2]))
+            except (IndexError, ValueError):
+                pass
+        if not days:
+            continue
+        typical_day = sorted(days)[len(days) // 2]  # median
+
+        latest = max(txns, key=lambda x: x["date"])
+        try:
+            last_paid = date.fromisoformat(latest["date"])
+        except ValueError:
+            continue
+
+        # Project next due: advance ~30 days from last_paid, land on typical_day
+        candidate = last_paid.replace(day=1) + timedelta(days=32)
+        candidate = candidate.replace(day=1)
+        import calendar
+        max_day = calendar.monthrange(candidate.year, candidate.month)[1]
+        candidate = candidate.replace(day=min(typical_day, max_day))
+        if candidate <= today:
+            candidate = candidate.replace(day=1) + timedelta(days=32)
+            candidate = candidate.replace(day=1)
+            max_day = calendar.monthrange(candidate.year, candidate.month)[1]
+            candidate = candidate.replace(day=min(typical_day, max_day))
+
+        days_until = (candidate - today).days
+        if days_until > 60:
+            continue  # too far out, probably wrong detection
+
+        if days_until > 14:
+            status = "green"
+        elif days_until >= 7:
+            status = "amber"
+        else:
+            status = "red"
+
+        amounts = [abs(t["amount"]) for t in txns]
+        avg_amount = sum(amounts) / len(amounts)
+
+        results.append({
+            "name": name,
+            "last_paid": latest["date"],
+            "next_due": candidate.isoformat(),
+            "days_until": days_until,
+            "status": status,
+            "avg_amount": round(avg_amount, 2),
+            "account": latest.get("account") or "",
+        })
+
+    return sorted(results, key=lambda x: x["days_until"])
