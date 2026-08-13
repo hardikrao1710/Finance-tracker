@@ -1,32 +1,41 @@
-# React + TypeScript + Vite
+# Frontend — Finance Tracker
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite dashboard, served as static files by the Flask backend.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **React 19** with TypeScript
+- **Vite** for builds
+- **Tailwind CSS v4** (`@import "tailwindcss"` in `index.css`)
+- **TanStack Query** for data fetching / cache invalidation
+- **Recharts** for bar charts
+- **lucide-react** for icons
 
-## React Compiler
+## Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+# Install
+npm install
 
-## Expanding the Oxlint configuration
+# Build for production (outputs to dist/, served by Flask)
+npm run build
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+# Type-check
+npm run type-check
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+After rebuilding, hard-refresh the browser (`Cmd+Shift+R`) to pick up the new assets.
+
+## Key Files
+
+| File | Purpose |
+|---|---|
+| `src/App.tsx` | Root component: tab navigation, month selector |
+| `src/hooks/useAppData.ts` | React Query hook: `GET /api/data`, `usePatchCategory` |
+| `src/components/Layout.tsx` | Top bar with month picker and Import button |
+| `src/components/SummaryCards.tsx` | KPI cards (Income, Operating Spend, Savings Rate, Investments) |
+| `src/components/TrendChart.tsx` | Monthly Income vs Expenses bar chart |
+| `src/components/AnnualSpend.tsx` | Annual category totals + filterable drill-down |
+| `src/components/TransactionTable.tsx` | Transactions tab with filter/sort |
+| `src/components/RecurringPayments.tsx` | Recurring payments with category badges |
+| `src/components/ChatPanel.tsx` | Floating AI chat window |

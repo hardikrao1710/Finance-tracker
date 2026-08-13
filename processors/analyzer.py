@@ -151,9 +151,27 @@ def _normalize_desc_for_recurring(desc: str) -> str:
     d = desc.strip()
     if "|" in d:
         parts = d.split("|", 1)
-        if any(k in parts[0].lower() for k in ("receipt", "visa", "purchase")):
+        if any(k in parts[0].lower() for k in ("receipt", "visa", "purchase", "eftpos", "mastercard")):
             d = parts[1].strip()
     return d.upper()
+
+
+def _clean_display_desc(desc: str) -> str:
+    """Return a human-readable merchant name from a raw bank description."""
+    d = desc.strip()
+    if "|" in d:
+        left, right = d.split("|", 1)
+        if any(k in left.lower() for k in ("receipt", "visa", "purchase", "eftpos", "mastercard")):
+            d = right.strip()
+    # Title-case; preserve short all-caps words like AGL, KFC, NAB
+    words = d.split()
+    result = []
+    for w in words:
+        if len(w) <= 4 and w.isupper() and w.isalpha():
+            result.append(w)
+        else:
+            result.append(w.capitalize())
+    return " ".join(result)
 
 
 def detect_recurring_payments(transactions: list[dict]) -> list[dict]:
@@ -201,7 +219,8 @@ def detect_recurring_payments(transactions: list[dict]) -> list[dict]:
         annual_cost = avg_amount * (12 if frequency == "Monthly" else 4)
 
         # Use description from the most recent transaction for display
-        display_desc = max(txns, key=lambda x: x["date"])["description"]
+        raw_desc = max(txns, key=lambda x: x["date"])["description"]
+        display_desc = _clean_display_desc(raw_desc)
 
         results.append({
             "description": display_desc,

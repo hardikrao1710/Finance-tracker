@@ -1,17 +1,17 @@
 # Finance Tracker — Project Context
 
-> **Last updated:** 2026-08-11  
-> **Status:** Active development — 503 transactions, 8 months (Jan–Aug 2026)
+> **Last updated:** 2026-08-13  
+> **Status:** Active development — ~500+ transactions, Jan–Aug 2026
 
 ---
 
 ## What This Is
 
 A personal finance tracker that:
-1. **Parses** bank PDF statements (ING, NAB) and CSV exports (CommBank, ANZ)
+1. **Parses** bank PDF statements (ING, NAB) and CSV exports
 2. **Categorises** every transaction using a 3-pass cost-saving pipeline (local cache → regex rules → Claude API)
 3. **Stores** everything in a local SQLite database
-4. **Generates** a self-contained interactive HTML dashboard (no internet required)
+4. **Serves** a React dashboard via a Flask server at `http://localhost:5001`
 
 All data is local — no external services except the Claude API for the initial categorisation pass.
 
@@ -19,17 +19,30 @@ All data is local — no external services except the Claude API for the initial
 
 ## Tech Stack
 
+### Backend
+
 | Concern | Library / Tool |
 |---|---|
 | Runtime | Python 3.14, venv at `.venv/` |
+| HTTP server | Flask 3.1.1 (`server.py`) |
 | PDF parsing | pdfplumber 0.11.10 |
 | AI categorisation | Anthropic SDK → CBA Portkey (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`) |
 | Model used | `@bedrock-eus1/us.anthropic.claude-haiku-4-5-20251001-v1:0` (Haiku — cheap) |
 | Database | SQLite at `data/finance.db` |
-| Templating | Jinja2 |
-| Charts | Chart.js 4.4.0 (bundled inline — no CDN) |
 | Config | `config.yaml` in project root |
 | Env vars | `.env` file (see `.env.example`) |
+
+### Frontend
+
+| Concern | Library / Tool |
+|---|---|
+| Framework | React 19 + TypeScript |
+| Build tool | Vite |
+| CSS | Tailwind CSS v4 (`@import "tailwindcss"`) |
+| Data fetching | TanStack Query (React Query) |
+| Charts | Recharts |
+| Icons | lucide-react |
+| State | React hooks (`useState`, `useMemo`, `useEffect`) |
 
 ---
 
@@ -37,67 +50,164 @@ All data is local — no external services except the Claude API for the initial
 
 ```
 finance-tracker/
-├── main.py                     # Entry point
+├── server.py                   # Flask API server (serves frontend + API endpoints)
+├── main.py                     # CLI entry point (process statements + categorise)
 ├── config.yaml                 # Bank accounts, categories, thresholds
 ├── requirements.txt
+├── PROJECT_CONTEXT.md          # This file
+├── README.md                   # Public-facing readme
+│
 ├── data/
 │   ├── finance.db              # SQLite DB (gitignored)
-│   ├── imports/
-│   │   ├── ing/                # Drop ING PDFs here
-│   │   └── nab/                # Drop NAB PDFs here
-│   └── reports/
-│       └── dashboard.html      # Generated dashboard (gitignored)
+│   └── imports/
+│       ├── ing/                # Drop ING PDFs here
+│       └── nab/                # Drop NAB PDFs here
+│
 ├── parsers/
 │   └── pdf_parser.py           # 5-pass PDF extraction
+│
 ├── processors/
 │   ├── normalizer.py           # Normalise raw transactions
 │   ├── categorizer.py          # 3-pass categorisation engine
 │   └── analyzer.py             # Monthly analytics + recurring detection
-├── reporters/
-│   ├── report.py               # Jinja2 render + file write
-│   ├── static/
-│   │   └── chart.min.js        # Bundled Chart.js
-│   └── templates/
-│       └── report.html         # Full dashboard template (~461 lines)
-└── utils/
-    └── storage.py              # SQLite init, upsert, cache CRUD
+│
+├── utils/
+│   └── storage.py              # SQLite init, upsert, cache CRUD
+│
+└── frontend/                   # React + TypeScript UI
+    ├── src/
+    │   ├── App.tsx             # Root: tab navigation, month selector
+    │   ├── main.tsx
+    │   ├── index.css           # Tailwind CSS v4 entry
+    │   ├── hooks/
+    │   │   └── useAppData.ts   # React Query: fetches /api/data, exposes usePatchCategory
+    │   └── components/
+    │       ├── Layout.tsx          # Top bar: month selector + Import button
+    │       ├── SummaryCards.tsx    # KPI cards: Income, Operating Spend, Savings Rate, Investments
+    │       ├── TrendChart.tsx      # Monthly Income vs Expenses bar chart (p90 Y-axis cap)
+    │       ├── AnnualSpend.tsx     # Annual category breakdown + filterable drill-down
+    │       ├── TransactionTable.tsx # Transactions tab with filter/sort
+    │       ├── RecurringPayments.tsx # Recurring tab: category badges + monthly/annual totals
+    │       └── ChatPanel.tsx       # Floating draggable AI chat window
+    └── dist/                   # Built assets (served by Flask)
 ```
 
 ---
 
-## How to Run
+## Running the App
+
+### Start the server
 
 ```bash
-# Activate venv
+cd finance-tracker
 source .venv/bin/activate
-
-# Drop bank PDFs into the correct folder:
-#   data/imports/ing/   → ING statements
-#   data/imports/nab/   → NAB statements
-
-# Run (processes all files, regenerates dashboard)
-python main.py
-
-# Skip opening the browser
-python main.py --no-open
-
-# Analyse a specific month
-python main.py --month 2026-07
+python server.py --skip-process --port 5001
 ```
 
-The dashboard is written to `data/reports/dashboard.html` and auto-opens in the browser.
+Then open `http://localhost:5001`.
+
+`--skip-process` skips re-importing statements on startup (recommended for daily use). Omit it only when you have new statement files to import.
+
+### Import new statements
+
+Drop PDFs into `data/imports/ing/` or `data/imports/nab/`, then restart the server without `--skip-process`:
+
+```bash
+python server.py --port 5001
+```
+
+Or use the **Import** button in the top bar of the UI to upload files directly.
+
+### Build the frontend (after editing React code)
+
+```bash
+cd frontend
+npm run build
+# Hard-refresh browser (Cmd+Shift+R)
+```
+
+---
+
+## Flask API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/` | Serves the React app (`frontend/dist/index.html`) |
+| `GET` | `/api/data` | Main payload: transactions, monthly analytics, recurring |
+| `GET` | `/accounts-config` | Account list from `config.yaml` |
+| `POST` | `/update-category` | Update a transaction category (propagates to all same-merchant transactions) |
+| `GET` | `/find-transfer-matches` | Find inter-account transfer counterpart for a transaction |
+| `POST` | `/chat` | AI chatbot (proxies to Anthropic) |
+| `POST` | `/import` | Upload + process new bank statement files |
+
+---
+
+## Dashboard Features
+
+### Overview Tab
+
+**KPI Cards (SummaryCards.tsx)**
+- **Income** — total credits excl. excluded categories
+- **Operating Spend** — total debits minus Investments (what you actually spent on living)
+- **Savings Rate** — `(income − operatingSpend) / income × 100` — highlighted green when positive
+- **Investments** — standalone Investments spend (or Transactions count when no investment data)
+
+**Trend Chart (TrendChart.tsx)**
+- Monthly Income vs Expenses bar chart across all loaded months
+- Y-axis capped at p90 × 1.3 (rounded to nearest $1k) — prevents one outlier month squashing the rest
+- Dashed reference line + "Some months capped" note when clipping occurs
+- Hover for exact values on any bar
+
+### Transactions Tab (TransactionTable.tsx)
+
+- All transactions for the selected month, inline edit to re-categorise
+- Filter by: category (chips), account (checkboxes), amount range
+- Sort by: date (asc/desc), amount (asc/desc)
+- Search by description
+- Active filter count badge on the Filters button
+- "Clear all filters" link in the expanded filter panel
+- Live row count
+
+### Recurring Tab (RecurringPayments.tsx)
+
+- Recurring payments detected from full transaction history (not just selected month)
+- Header summary: `~$X,XXX/month · $Y,YYY/year · N payments`
+- **Category badge** column — colour-coded per category
+- Full merchant name displayed (no truncation)
+- Merchant name cleanup: strips ING receipt prefixes, title-cases result
+- Drill-down: click any row to see all individual transactions for that merchant
+- Excludes: Inter-account Transfer, Credit Card Payment, PayID Transfer, Income
+
+### Annual Tab (AnnualSpend.tsx)
+
+- Annual spend by category across all months combined
+- Click a category → detail page showing all transactions for that category
+- **Filter panel** (within category detail):
+  - Month range (From / To selects)
+  - Amount filter (any / > / < / between with inputs)
+  - Sort (date desc/asc, amount desc/asc)
+  - Search by description
+  - Active filter count badge on the Filters button
+  - "Clear all filters" link
+  - Footer: "Filtered total (N of M)" vs "Year total"
+  - When sorted by amount, month headers are hidden and transactions shown in a flat list
+
+### Chat Panel (ChatPanel.tsx)
+
+- Floating draggable + resizable AI assistant (FAB in bottom-right corner)
+- Minimised state snaps to bottom-right
 
 ---
 
 ## PDF Parsing — 5 Passes
 
-`parsers/pdf_parser.py` tries each extraction strategy in order and returns the first that succeeds:
+`parsers/pdf_parser.py` tries each strategy in order, returns the first that succeeds:
 
 | Pass | Strategy | Format it targets |
 |---|---|---|
-| 1 | pdfplumber table extraction | Any PDF with embedded tables |
+| 1 | pdfplumber table extraction | PDFs with embedded tables |
 | 2 | ING monthly text regex | `DD Mon YYYY  $amount  $balance` |
-| 3 | ING quarterly text regex | `DD/MM/YYYY  amount  balance` (no `$`, multi-line merchant) |
+| 3 | ING quarterly text regex | `DD/MM/YYYY  amount  balance` (no `$`, may wrap merchant names) |
 | 4 | NAB text regex | `DD Mon YY  $amount  $balance CR` |
 | 5 | Claude vision fallback | Any other format — sends page image to Haiku |
 
@@ -105,13 +215,11 @@ The dashboard is written to `data/reports/dashboard.html` and auto-opens in the 
 
 ## Categorisation — 3-Pass Pipeline
 
-`processors/categorizer.py`
-
 **Pass 1 — Cache lookup (free)**  
-SQLite `category_cache` table stores `description → category`. If a description was seen before, it's reused instantly. Also bootstrapped from existing transactions so prior API spend is never repeated.
+SQLite `category_cache` stores `description → category`. Prior API spend is never repeated.
 
 **Pass 2 — Local regex rules (free)**  
-20+ hand-crafted patterns evaluated in order. Examples:
+20+ hand-crafted patterns evaluated in order:
 
 | Category | Key patterns |
 |---|---|
@@ -121,14 +229,13 @@ SQLite `category_cache` table stores `description → category`. If a descriptio
 | Entertainment | `netflix\|stan\b\|disney\|spotify\|hoyts` |
 | Subscriptions | `adobe\|microsoft.365\|icloud\|canva\|gym\b` |
 | Inter-account Transfer | `osko\b\|pay.?id\|transfer\b\|tfr\b` |
-| PayID Transfer | `^[a-z]\s+[a-z]{3,}$` (initial + surname) |
-| Council rates | `city.?counci\|shire.?counci\|rockhampton.regional` |
+| Council rates | `city.?counci\|shire.?counci` |
 | OVHC/OSHC | `ovhc\|oshc\|visitor.health` |
 
-**Critical:** `"Other"` is **never saved** to the cache. This allows iterative improvement — unknown transactions are re-evaluated on every run as rules improve.
+`"Other"` is **never saved** to cache — allows iterative improvement on subsequent runs.
 
 **Pass 3 — Claude API batch (paid, batches of 50)**  
-Only transactions that passed through both Pass 1 and Pass 2 without a match reach the API. On a cold run with ~500 transactions, ~50 API calls are made. On every subsequent run: zero API calls.
+Only transactions that cleared both passes without a match. On a cold run (~500 transactions) ~50 API calls are made. Subsequent runs: zero API calls.
 
 ---
 
@@ -141,28 +248,32 @@ Insurance, Investments, Inter-account Transfer, PayID Transfer,
 Credit Card Payment, Other
 ```
 
-**PayID Transfer** — Added 2026-08-11. Captures personal P2P payments to individuals (e.g. "P GUDALA", "NITIN SAINI", "p raina"). Distinct from Inter-account Transfer (which is own-account movement).
+**Excluded from income/expenditure totals:**  
+`Inter-account Transfer`, `Credit Card Payment`
+
+**Excluded from recurring detection:**  
+`Inter-account Transfer`, `Credit Card Payment`, `PayID Transfer`, `Income`
+
+**PayID Transfer** — personal P2P payments to individuals (e.g. "P GUDALA", "NITIN SAINI"). Distinct from Inter-account Transfer (own-account movement).
 
 ---
 
 ## Database Schema
 
 ```sql
--- Main transactions table
 CREATE TABLE transactions (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     date        TEXT NOT NULL,
     description TEXT,
     amount      REAL,           -- positive = credit, negative = debit
     balance     REAL,
-    account     TEXT,           -- e.g. "ING Everyday", "NAB Everyday"
-    bank        TEXT,           -- e.g. "ing", "nab"
-    month       TEXT,           -- YYYY-MM, for fast monthly filtering
+    account     TEXT,
+    bank        TEXT,
+    month       TEXT,           -- YYYY-MM
     category    TEXT,
     created_at  TEXT DEFAULT (datetime('now'))
 );
 
--- Persistent category cache
 CREATE TABLE category_cache (
     description TEXT PRIMARY KEY,
     category    TEXT NOT NULL,
@@ -170,124 +281,35 @@ CREATE TABLE category_cache (
 );
 ```
 
-**Upsert strategy:** `upsert_transactions` deletes all rows for every month present in the new import, then re-inserts. This makes re-runs fully idempotent.
+**Upsert strategy:** Deletes all rows for every month present in the new import, then re-inserts. Fully idempotent.
 
 ---
 
-## Dashboard Features
-
-`reporters/templates/report.html` — a single self-contained HTML file (~461 lines).
-
-### Navigation
-- Month selector dropdown in the top bar — all months loaded on page load, switching is instant (all data embedded as JSON)
-
-### KPI Strip
-- Total Income | Total Expenditure | Net (Saved) | Savings Rate
-
-### Spending Surge Alert (yellow banner)
-- Appears automatically when any category is >50% above its 3-month average
-- Configurable via `surge_threshold_pct` in `config.yaml`
-
-### Annual Overview
-- Bar chart: Income vs Expenditure across all months, selected month highlighted
-
-### Spending Breakdown
-- Doughnut chart + horizontal bar list with amounts, per category
-
-### By Account
-- Cards per account: Money In / Money Out / Net
-
-### Recurring Payments (added 2026-08-11)
-- Detected automatically from transaction history using gap analysis
-- **Monthly:** avg gap between appearances ≤ 1.5 months
-- **Quarterly:** avg gap between 2.5–3.5 months
-- Strips ING "Visa Purchase - Receipt XXXXXX | " prefix before grouping so same merchant from ING and NAB merges correctly
-- **Summary strip:** Monthly commitment ($/mo) | Quarterly bills ($/qtr) | Estimated annual total
-- **Filter tabs:** All / Monthly / Quarterly
-- **Drill-down:** Click any description or the "Seen" count → modal showing all individual transactions for that recurring merchant (date, full description, account, amount)
-- Modal closes via ×, clicking backdrop, or Escape key
-- Excludes: Inter-account Transfers, Credit Card Payments, PayID Transfers, Income
-
-### Transactions Table
-- Searchable by description, filterable by category, sortable by date/amount/category
-
----
-
-## Current Data State (as of 2026-08-11)
-
-| Metric | Value |
-|---|---|
-| Total transactions | 503 |
-| Date range | 2026-01 to 2026-08 |
-| Banks | ING, NAB |
-| Uncategorised ("Other") | 5 — all genuine unknown PTY Ltds |
-| Recurring payments detected | 29 (28 monthly, 1 quarterly) |
-| Monthly recurring commitment | ~$1,114/mo |
-| Estimated annual recurring | ~$14,022 |
-
-### Category distribution
-| Category | Count |
-|---|---|
-| Dining | 168 |
-| Groceries | 60 |
-| Subscriptions | 51 |
-| Transport | 40 |
-| Shopping | 40 |
-| Inter-account Transfer | 37 |
-| Health | 21 |
-| Entertainment | 18 |
-| Travel | 17 |
-| Income | 16 |
-| Utilities | 13 |
-| PayID Transfer | 6 |
-| Insurance | 6 |
-| Other | 5 |
-| Investments | 3 |
-| Credit Card Payment | 2 |
-
-### Remaining "Other" (5 transactions — genuine unknowns)
-- `MK NORWEST PTY LTD` — May & July, largest is $109 (Norwest Business Park area)
-- `ADHYASHAKTI GROUP TALLAWONG` — May, $49 (religious/community, Tallawong station)
-- `RHG PTY LTD` — July, $21
-- `KOJIAOKI HOLDINGS PTY` — May & July, $6–$14
-- `BONNY PARK PTY LTD` — July, $5 (possibly parking)
-
----
-
-## Known Quirks & Rules
+## Known Quirks
 
 ### ING vs NAB description format
-ING wraps Visa purchases: `"Visa Purchase - Receipt 123456 | NETFLIX.COM/AU"`  
-NAB shows the merchant directly: `"NETFLIX.COM/AU"`  
-The recurring payment detector normalises these by stripping the receipt prefix, so the same merchant from both banks groups into one recurring entry.
+ING: `"Visa Purchase - Receipt 123456 | NETFLIX.COM/AU"`  
+NAB: `"NETFLIX.COM/AU"`  
+Recurring detector normalises both via `_clean_display_desc()` in `analyzer.py` — strips receipt prefix, title-cases result, preserves short all-caps words (AGL, KFC ≤4 chars).
 
 ### ING quarterly format
-ING quarterly PDFs use `DD/MM/YYYY` dates (no `$` prefix) and sometimes wrap merchant names across two lines. Pass 3 of the PDF parser handles this.
+Uses `DD/MM/YYYY` dates, no `$` prefix, merchant names may span two lines.
 
 ### Inter-account transfers
-Own-account movements are detected by:
-- Description patterns: `osko`, `pay.?id`, `transfer`, `tfr`
-- Own name patterns: `\bmr\s+hardik\b`, `\bmrs?\s+upasana\b`, `\bhubby\b`
-
-These are excluded from all spending charts, surge detection, and recurring analysis.
-
-### PayID Transfer vs Inter-account Transfer
-- **Inter-account Transfer** = moving money between your own accounts (ING ↔ NAB)
-- **PayID Transfer** = paying another person via PayID (friends, family)
-  - Detection: `^[a-z]\s+[a-z]{3,}$` (initial + surname, case-insensitive)
-  - Named: `nitin saini`, `p gudala`, `shree swaminarayan`, `s khattar`, `pratikkumar patel`
+Detected by patterns (`osko`, `pay.?id`, `transfer`, `tfr`) and own-name patterns (`mr hardik`, `mrs upasana`, `hubby`). Excluded from all spending analysis.
 
 ---
 
-## Things To Do / Ideas for Next Session
+## Things To Do / Ideas
 
-- [ ] Add CommBank CSV support (config is there, parser may need testing)
-- [ ] Add ANZ credit card PDF support (config is there)
-- [ ] Handle the 5 remaining "Other" transactions if their merchants become known
-- [ ] Consider deduplication for same merchant shown in both ING and NAB formats in recurring list (e.g. "TRANSPORTFORNSW OPAL" appears twice — once per bank format)
-- [ ] Add a monthly budget target feature (set budget per category, show over/under)
+- [ ] CommBank CSV support (config is there, parser may need testing)
+- [ ] ANZ credit card PDF support
+- [ ] Monthly budget caps per category (progress bar, over/under alert)
+- [ ] Merchant-level breakdown within categories in the Annual drill-down
+- [ ] Savings rate trend over time (line chart)
+- [ ] YoY comparison (this month vs same month last year)
+- [ ] Category rules editor UI (edit regex rules without touching code)
 - [ ] Export to CSV from the dashboard
-- [ ] Add a "Year in Review" summary page
 
 ---
 
@@ -297,38 +319,24 @@ These are excluded from all spending charts, surge detection, and recurring anal
 # Clone and enter
 cd finance-tracker
 
-# Create venv and install
+# Backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-
-# Create .env from example
 cp .env.example .env
-# Edit .env — add ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL
-# (or ANTHROPIC_API_KEY for personal Anthropic account)
+# Edit .env — add ANTHROPIC_AUTH_TOKEN + ANTHROPIC_BASE_URL (or ANTHROPIC_API_KEY)
+
+# Frontend
+cd frontend
+npm install
+npm run build
+cd ..
 
 # Drop bank statements
 mkdir -p data/imports/ing data/imports/nab
-# Copy ING PDFs → data/imports/ing/
-# Copy NAB PDFs → data/imports/nab/
+# Copy PDFs into the appropriate folders
 
-# Run
-python main.py
+# Start
+python server.py --port 5001
+# Open http://localhost:5001
 ```
-
----
-
-## Key Files Quick Reference
-
-| File | Purpose |
-|---|---|
-| `main.py` | Entry point, argument parsing, orchestration |
-| `config.yaml` | Bank account definitions, category list, thresholds |
-| `processors/categorizer.py` | 3-pass categorisation, 20+ regex rules, "Other" never cached |
-| `processors/analyzer.py` | Monthly spending analysis, surge detection, recurring payment detection |
-| `processors/normalizer.py` | Normalise raw parsed transactions into consistent shape |
-| `parsers/pdf_parser.py` | 5-pass PDF extraction (pdfplumber + regex + Claude vision) |
-| `utils/storage.py` | SQLite DB init, transaction upsert, category cache CRUD |
-| `reporters/report.py` | Jinja2 render, write HTML, open browser |
-| `reporters/templates/report.html` | Full interactive dashboard template |
-| `data/finance.db` | SQLite database (all transactions + category cache) |

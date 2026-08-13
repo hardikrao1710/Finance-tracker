@@ -128,6 +128,7 @@ function Dashboard() {
                 expenditure={monthData?.expenditure ?? 0}
                 net={monthData?.net ?? 0}
                 txCount={monthData?.transaction_count ?? 0}
+                byCategory={monthData?.by_category ?? {}}
               />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <CategoryChart byCategory={monthData?.by_category ?? {}} onCategoryClick={drillToCategory} />
